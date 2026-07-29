@@ -100,9 +100,27 @@ Runs continuously, no hierarchical state machine. On each 1 Hz tick:
 4. Assembles and caches `powerState` struct
 
 **Commands:**
-- `SET_IC_REGISTER(regAddr: BQ25756Reg, value: U32)` — forwards to `MpptIcManager.setRegister` unconditionally
+Six register-access commands, forwarded to `MpptIcManager` unconditionally. Two axes:
+register width (8-bit vs 16-bit, enforced by the argument enum type) × operation
+(`WRITE` verbatim, `SET_BITS` = `reg |= mask`, `CLEAR_BITS` = `reg &= ~mask`).
 
-**Ports:** `schedIn` (1 Hz), `batteryStateIn`, `powerStateGet` (guarded input, returns `PowerState` to `SatStateMachine`), `setRegister` (out to `MpptIcManager`), `pingIn/pingOut`, events, prmGet/prmSet.
+| Opcode | Command | Arguments |
+|--------|---------|-----------|
+| `+0x0` | `WRITE_REG8` | `regAddr: BQ25756Reg8`, `value: U8` |
+| `+0x1` | `SET_BITS_REG8` | `regAddr: BQ25756Reg8`, `mask: U8` |
+| `+0x2` | `CLEAR_BITS_REG8` | `regAddr: BQ25756Reg8`, `mask: U8` |
+| `+0x3` | `WRITE_REG16` | `regAddr: BQ25756Reg16`, `value: U16` |
+| `+0x4` | `SET_BITS_REG16` | `regAddr: BQ25756Reg16`, `mask: U16` |
+| `+0x5` | `CLEAR_BITS_REG16` | `regAddr: BQ25756Reg16`, `mask: U16` |
+
+`SET_BITS`/`CLEAR_BITS` are read-modify-write, performed in `MpptIcManager` on its own
+thread. A failed read aborts the write (no value derived from a bad read is sent).
+There is **no read-only guard**: the ~15 read-only registers are still nameable from the
+ground. Writes to them are harmless no-ops, but `SET_BITS`/`CLEAR_BITS` aimed at
+`CHARGER_FLAG_1/2` or `FAULT_FLAG` will wipe those flags via the clear-on-read, which is
+recorded in the enum annotations rather than blocked in code.
+
+**Ports:** `schedIn` (1 Hz), `batteryStateIn`, `powerStateGet` (guarded input, returns `PowerState` to `SatStateMachine`), six register-op outputs to `MpptIcManager` (`writeReg8`, `setBitsReg8`, `clearBitsReg8`, `writeReg16`, `setBitsReg16`, `clearBitsReg16` — one per command, so the operation is carried by *which* port fires), `pingIn/pingOut`, events, prmGet/prmSet.
 
 **No telemetry** — all BQ25756E measurements are already emitted by `MpptIcManager`. EPSApplication's unique outputs are threshold-violation events and `powerStateGet`.
 
@@ -270,10 +288,15 @@ Only the EPS signal chain plus CDH/comms boilerplate is built:
 
 | Built | Excluded (present in tree, commented out of `Components/CMakeLists.txt`) |
 |-------|--------------------------------------------------------------------------|
-| `EPSApplication` | `MpptIcManager` (full — still an all-TODO skeleton) |
-| `SimplifiedMpptIcManager` | `SatStateMachine`, `CommsApplication` |
-| | `HC12Manager` |
+| `EPSApplication` | `SatStateMachine`, `CommsApplication` |
+| `SimplifiedMpptIcManager` | `HC12Manager` |
 | | `INA3221Manager`, `WatchdogPinger` (PDS-dependent) |
+
+The full five-state **`MpptIcManager` is not in this tree at all** — it was deleted on
+this branch rather than merely excluded. It was an all-TODO skeleton, and its
+`BQ25756Reg` references stopped compiling once that enum was split by width. The design
+spec survives at `docs/EPS/MpptIcManager.md`, and the implementation survives on
+`freertos-m4-wip`. `SimplifiedMpptIcManager` is the only BQ25756E owner here.
 
 Consequences worth remembering:
 
@@ -341,12 +364,11 @@ feather-cdh/
     ├── CMakeLists.txt
     ├── Types/
     │   ├── CMakeLists.txt
-    │   └── Types.fpp                   ← Sat.Mode, Comms.Mode, BQ25756Reg, BatteryState, PowerState, custom ports
+    │   └── Types.fpp                   ← Sat.Mode, Comms.Mode, BQ25756Reg8/16, BQ25756RegOp, BatteryState, PowerState, custom ports
     ├── Components/
     │   ├── CMakeLists.txt              ← only the two below are uncommented on this branch
     │   ├── EPSApplication/             ← BUILT
     │   ├── SimplifiedMpptIcManager/    ← BUILT
-    │   ├── MpptIcManager/              ← excluded (all-TODO skeleton)
     │   ├── SatStateMachine/            ← excluded
     │   ├── CommsApplication/           ← excluded
     │   ├── HC12Manager/                ← excluded
@@ -469,7 +491,7 @@ Rules are named `GROUP::RULE` and map to `precondition__GROUP__RULE` / `action__
 
 ### Protected opcode constants
 
-`OPCODE_<CMD>` constants are **protected** on the component base class and inaccessible from the tester (which does not inherit from the component). Use the raw numeric value from the autocoded `.hpp` instead (e.g. `OPCODE_SET_IC_REGISTER = 0x0` → use `0x0` in `ASSERT_CMD_RESPONSE`).
+`OPCODE_<CMD>` constants are **protected** on the component base class and inaccessible from the tester (which does not inherit from the component). Use the raw numeric value from the autocoded `.hpp` instead (e.g. `OPCODE_WRITE_REG8 = 0x0` → use `0x0` in `ASSERT_CMD_RESPONSE`).
 
 ### Auto-helpers constant naming
 
@@ -508,5 +530,5 @@ If a component's `register_fprime_ut()` references test source files that don't 
 6. **One deployment on this branch** (see the **Deployments** section above): `FeatherCdhEpsTestDeployment`, Linux-only (`native` on WSL, `arm-hf-linux` for the BeagleBone Black). PDS-dependent components (`WatchdogPinger`, `INA3221Manager`, their drivers) are excluded pending PDS bring-up, as are `SatStateMachine`, `CommsApplication`, and `HC12Manager`.
 7. **BQ25756E interface is plain I2C.** `MpptIcManager` uses direct I2C read/write calls — no complex class hierarchy.
 8. **HC-12 is the radio link** — in the *flight* design. `HC12Manager` is the Com Adapter: it implements `Svc.Com` upward (replacing `Svc.ComStub`) and `Drv.ByteStreamDriverClient` downward toward `LinuxUartDriver`, with `ComCcsds.FramingSubtopology` (no ComStub instance). **On this branch there is no radio:** `ComCcsds.Subtopology` is imported instead, supplying the stock `Svc.ComStub` over a `Drv.TcpClient` link to the GDS.
-9. **`BQ25756Reg` enum** (register names for `SET_IC_REGISTER` command) should be defined to match the register table above, with human-readable names replacing raw hex addresses.
+9. **`BQ25756Reg8` / `BQ25756Reg16` enums** (register names for the six register-access commands) match the register table above, with human-readable names replacing raw hex addresses. The split by width is what makes the command arguments type-safe: an 8-bit command can only name a one-byte register. `BQ25756Reg8` has 27 members, `BQ25756Reg16` has 15. There is no combined `BQ25756Reg` enum.
 10. **WatchdogPinger runs at 10 Hz.** TPS3431S minimum WDI pulse width is 50 ns — assert then immediately deassert with no delay needed. PDS window watchdog must be configured for a compatible window around 10 Hz.

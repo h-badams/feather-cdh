@@ -99,8 +99,15 @@ module FeatherCdh {
       # mpptIcManager → epsApplication: BatteryState each 1 Hz tick
       mpptIcManager.batteryStateOut -> epsApplication.batteryStateIn
 
-      # epsApplication → mpptIcManager: SET_IC_REGISTER forwarding
-      epsApplication.setRegister -> mpptIcManager.setRegister
+      # epsApplication → mpptIcManager: register-op command forwarding. One connection
+      # per (width, operation) pair, so the operation is carried by which port fires
+      # and the register enum stays width-typed end to end.
+      epsApplication.writeReg8      -> mpptIcManager.writeReg8
+      epsApplication.setBitsReg8    -> mpptIcManager.setBitsReg8
+      epsApplication.clearBitsReg8  -> mpptIcManager.clearBitsReg8
+      epsApplication.writeReg16     -> mpptIcManager.writeReg16
+      epsApplication.setBitsReg16   -> mpptIcManager.setBitsReg16
+      epsApplication.clearBitsReg16 -> mpptIcManager.clearBitsReg16
 
       # NOTE: epsApplication.powerStateGet is intentionally unconnected. Its only
       # caller is SatStateMachine, which is not built on this branch. It is a

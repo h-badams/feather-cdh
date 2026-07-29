@@ -118,30 +118,192 @@ void EPSApplicationTestState::action__Tick__StaleBattery() {
 }
 
 // ---------------------------------------------------------------------------
-// Rule: SetIcRegister::Forward
-//   Command → setRegister output port called + icRegisterForwarded event + CMD_OK
+// Rules: RegOp::*
+//   Each of the six commands must fan out to its own output port, emit the
+//   width-matched forwarding event tagged with the right operation, and return OK.
+//   EPSApplication forwards only — the read-modify-write for SET/CLEAR happens in
+//   MpptIcManager, so what is asserted here is the mask, not a post-modify value.
 // ---------------------------------------------------------------------------
 
-bool EPSApplicationTestState::precondition__SetIcRegister__Forward() const {
+bool EPSApplicationTestState::precondition__RegOp__Write8() const {
     return true;
 }
 
-void EPSApplicationTestState::action__SetIcRegister__Forward() {
+void EPSApplicationTestState::action__RegOp__Write8() {
     this->clearHistory();
-    m_setRegCalled = false;
+    m_reg8Called = false;
 
-    this->sendCmd_SET_IC_REGISTER(TEST_INSTANCE_ID, 1, BQ25756Reg::MPPT_CONT, 0x01);
+    this->sendCmd_WRITE_REG8(TEST_INSTANCE_ID, 1, BQ25756Reg8::MPPT_CONT, 0x01);
     EPSApplicationTesterBase::dispatchOne(this->component);
 
-    ASSERT_from_setRegister_SIZE(1);
-    ASSERT_from_setRegister(0, BQ25756Reg::MPPT_CONT, static_cast<U32>(0x01));
-    ASSERT_TRUE(m_setRegCalled);
-    ASSERT_EQ(m_setRegAddr, BQ25756Reg::MPPT_CONT);
-    ASSERT_EQ(m_setRegValue, static_cast<U32>(0x01));
-    ASSERT_EVENTS_icRegisterForwarded_SIZE(1);
-    ASSERT_EVENTS_icRegisterForwarded(0, BQ25756Reg::MPPT_CONT, static_cast<U32>(0x01));
+    ASSERT_from_writeReg8_SIZE(1);
+    ASSERT_from_writeReg8(0, BQ25756Reg8::MPPT_CONT, static_cast<U8>(0x01));
+    // The other five ports must stay silent
+    ASSERT_from_setBitsReg8_SIZE(0);
+    ASSERT_from_clearBitsReg8_SIZE(0);
+    ASSERT_from_writeReg16_SIZE(0);
+    ASSERT_from_setBitsReg16_SIZE(0);
+    ASSERT_from_clearBitsReg16_SIZE(0);
+
+    ASSERT_TRUE(m_reg8Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::WRITE);
+    ASSERT_EQ(m_lastReg8Addr, BQ25756Reg8::MPPT_CONT);
+    ASSERT_EQ(m_lastReg8Value, static_cast<U8>(0x01));
+
+    ASSERT_EVENTS_icRegister8Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister8Forwarded(0, BQ25756RegOp::WRITE, BQ25756Reg8::MPPT_CONT,
+                                       static_cast<U8>(0x01));
+    ASSERT_EVENTS_icRegister16Forwarded_SIZE(0);
     ASSERT_CMD_RESPONSE_SIZE(1);
     ASSERT_CMD_RESPONSE(0, 0x0, 1,
+                        Fw::CmdResponse::OK);
+}
+
+bool EPSApplicationTestState::precondition__RegOp__SetBits8() const {
+    return true;
+}
+
+void EPSApplicationTestState::action__RegOp__SetBits8() {
+    this->clearHistory();
+    m_reg8Called = false;
+
+    this->sendCmd_SET_BITS_REG8(TEST_INSTANCE_ID, 1, BQ25756Reg8::ADC_CONT, 0x80);
+    EPSApplicationTesterBase::dispatchOne(this->component);
+
+    ASSERT_from_setBitsReg8_SIZE(1);
+    ASSERT_from_setBitsReg8(0, BQ25756Reg8::ADC_CONT, static_cast<U8>(0x80));
+    ASSERT_from_writeReg8_SIZE(0);
+    ASSERT_from_clearBitsReg8_SIZE(0);
+
+    ASSERT_TRUE(m_reg8Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::SET_BITS);
+    ASSERT_EQ(m_lastReg8Addr, BQ25756Reg8::ADC_CONT);
+    ASSERT_EQ(m_lastReg8Value, static_cast<U8>(0x80));
+
+    ASSERT_EVENTS_icRegister8Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister8Forwarded(0, BQ25756RegOp::SET_BITS, BQ25756Reg8::ADC_CONT,
+                                       static_cast<U8>(0x80));
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, 0x1, 1,
+                        Fw::CmdResponse::OK);
+}
+
+bool EPSApplicationTestState::precondition__RegOp__ClearBits8() const {
+    return true;
+}
+
+void EPSApplicationTestState::action__RegOp__ClearBits8() {
+    this->clearHistory();
+    m_reg8Called = false;
+
+    this->sendCmd_CLEAR_BITS_REG8(TEST_INSTANCE_ID, 1, BQ25756Reg8::MPPT_CONT, 0x01);
+    EPSApplicationTesterBase::dispatchOne(this->component);
+
+    ASSERT_from_clearBitsReg8_SIZE(1);
+    ASSERT_from_clearBitsReg8(0, BQ25756Reg8::MPPT_CONT, static_cast<U8>(0x01));
+    ASSERT_from_writeReg8_SIZE(0);
+    ASSERT_from_setBitsReg8_SIZE(0);
+
+    ASSERT_TRUE(m_reg8Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::CLEAR_BITS);
+    ASSERT_EQ(m_lastReg8Addr, BQ25756Reg8::MPPT_CONT);
+    ASSERT_EQ(m_lastReg8Value, static_cast<U8>(0x01));
+
+    ASSERT_EVENTS_icRegister8Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister8Forwarded(0, BQ25756RegOp::CLEAR_BITS, BQ25756Reg8::MPPT_CONT,
+                                       static_cast<U8>(0x01));
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, 0x2, 1,
+                        Fw::CmdResponse::OK);
+}
+
+bool EPSApplicationTestState::precondition__RegOp__Write16() const {
+    return true;
+}
+
+void EPSApplicationTestState::action__RegOp__Write16() {
+    this->clearHistory();
+    m_reg16Called = false;
+
+    this->sendCmd_WRITE_REG16(TEST_INSTANCE_ID, 1, BQ25756Reg16::CHARGE_VOLT_LIM, 0x1234);
+    EPSApplicationTesterBase::dispatchOne(this->component);
+
+    ASSERT_from_writeReg16_SIZE(1);
+    ASSERT_from_writeReg16(0, BQ25756Reg16::CHARGE_VOLT_LIM, static_cast<U16>(0x1234));
+    ASSERT_from_setBitsReg16_SIZE(0);
+    ASSERT_from_clearBitsReg16_SIZE(0);
+    // A 16-bit command must not touch the 8-bit path
+    ASSERT_from_writeReg8_SIZE(0);
+
+    ASSERT_TRUE(m_reg16Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::WRITE);
+    ASSERT_EQ(m_lastReg16Addr, BQ25756Reg16::CHARGE_VOLT_LIM);
+    ASSERT_EQ(m_lastReg16Value, static_cast<U16>(0x1234));
+
+    ASSERT_EVENTS_icRegister16Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister16Forwarded(0, BQ25756RegOp::WRITE, BQ25756Reg16::CHARGE_VOLT_LIM,
+                                        static_cast<U16>(0x1234));
+    ASSERT_EVENTS_icRegister8Forwarded_SIZE(0);
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, 0x3, 1,
+                        Fw::CmdResponse::OK);
+}
+
+bool EPSApplicationTestState::precondition__RegOp__SetBits16() const {
+    return true;
+}
+
+void EPSApplicationTestState::action__RegOp__SetBits16() {
+    this->clearHistory();
+    m_reg16Called = false;
+
+    this->sendCmd_SET_BITS_REG16(TEST_INSTANCE_ID, 1, BQ25756Reg16::CHARGE_CURR_LIM, 0x07FC);
+    EPSApplicationTesterBase::dispatchOne(this->component);
+
+    ASSERT_from_setBitsReg16_SIZE(1);
+    ASSERT_from_setBitsReg16(0, BQ25756Reg16::CHARGE_CURR_LIM, static_cast<U16>(0x07FC));
+    ASSERT_from_writeReg16_SIZE(0);
+    ASSERT_from_clearBitsReg16_SIZE(0);
+
+    ASSERT_TRUE(m_reg16Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::SET_BITS);
+    ASSERT_EQ(m_lastReg16Addr, BQ25756Reg16::CHARGE_CURR_LIM);
+    ASSERT_EQ(m_lastReg16Value, static_cast<U16>(0x07FC));
+
+    ASSERT_EVENTS_icRegister16Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister16Forwarded(0, BQ25756RegOp::SET_BITS, BQ25756Reg16::CHARGE_CURR_LIM,
+                                        static_cast<U16>(0x07FC));
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, 0x4, 1,
+                        Fw::CmdResponse::OK);
+}
+
+bool EPSApplicationTestState::precondition__RegOp__ClearBits16() const {
+    return true;
+}
+
+void EPSApplicationTestState::action__RegOp__ClearBits16() {
+    this->clearHistory();
+    m_reg16Called = false;
+
+    this->sendCmd_CLEAR_BITS_REG16(TEST_INSTANCE_ID, 1, BQ25756Reg16::TERM_CURR_LIM, 0xFF00);
+    EPSApplicationTesterBase::dispatchOne(this->component);
+
+    ASSERT_from_clearBitsReg16_SIZE(1);
+    ASSERT_from_clearBitsReg16(0, BQ25756Reg16::TERM_CURR_LIM, static_cast<U16>(0xFF00));
+    ASSERT_from_writeReg16_SIZE(0);
+    ASSERT_from_setBitsReg16_SIZE(0);
+
+    ASSERT_TRUE(m_reg16Called);
+    ASSERT_EQ(m_lastRegOp, BQ25756RegOp::CLEAR_BITS);
+    ASSERT_EQ(m_lastReg16Addr, BQ25756Reg16::TERM_CURR_LIM);
+    ASSERT_EQ(m_lastReg16Value, static_cast<U16>(0xFF00));
+
+    ASSERT_EVENTS_icRegister16Forwarded_SIZE(1);
+    ASSERT_EVENTS_icRegister16Forwarded(0, BQ25756RegOp::CLEAR_BITS, BQ25756Reg16::TERM_CURR_LIM,
+                                        static_cast<U16>(0xFF00));
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, 0x5, 1,
                         Fw::CmdResponse::OK);
 }
 

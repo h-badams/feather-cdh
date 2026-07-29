@@ -48,8 +48,8 @@ module FeatherCdh {
   # Layer 2 — Hardware Managers
   # SimplifiedMpptIcManager (not the full MpptIcManager): no init state machine,
   # the BQ25756E runs on power-on register defaults until the operator sends
-  # SET_IC_REGISTER from the ground. Notably ADC_CONT (0x2B) must be written
-  # before the measurement telemetry channels reflect real values.
+  # a WRITE_REG8 / SET_BITS_REG8 command from the ground. Notably ADC_CONT (0x2B)
+  # must be written before the measurement telemetry channels reflect real values.
   instance mpptIcManager: FeatherCdh.SimplifiedMpptIcManager base id 0x40018000 \
     queue size Default.QUEUE_SIZE \
     stack size Default.STACK_SIZE \

@@ -63,13 +63,53 @@ class EPSApplication final : public EPSApplicationComponentBase {
     // Handler implementations for commands
     // ----------------------------------------------------------------------
 
-    //! Handler implementation for command SET_IC_REGISTER
+    //! Handler implementation for command WRITE_REG8
     //!
-    //! Write a BQ25756E register via MpptIcManager. Forwarded unconditionally.
-    void SET_IC_REGISTER_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+    //! Write a verbatim byte to an 8-bit BQ25756E register. Forwarded unconditionally.
+    void WRITE_REG8_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                               U32 cmdSeq,           //!< The command sequence number
+                               FeatherCdh::BQ25756Reg8 regAddr,
+                               U8 value) override;
+
+    //! Handler implementation for command SET_BITS_REG8
+    //!
+    //! reg |= mask on an 8-bit BQ25756E register. Forwarded unconditionally.
+    void SET_BITS_REG8_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                  U32 cmdSeq,           //!< The command sequence number
+                                  FeatherCdh::BQ25756Reg8 regAddr,
+                                  U8 mask) override;
+
+    //! Handler implementation for command CLEAR_BITS_REG8
+    //!
+    //! reg &= ~mask on an 8-bit BQ25756E register. Forwarded unconditionally.
+    void CLEAR_BITS_REG8_cmdHandler(FwOpcodeType opCode,  //!< The opcode
                                     U32 cmdSeq,           //!< The command sequence number
-                                    FeatherCdh::BQ25756Reg regAddr,
-                                    U32 value) override;
+                                    FeatherCdh::BQ25756Reg8 regAddr,
+                                    U8 mask) override;
+
+    //! Handler implementation for command WRITE_REG16
+    //!
+    //! Write a verbatim halfword to a 16-bit BQ25756E register. Forwarded unconditionally.
+    void WRITE_REG16_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                U32 cmdSeq,           //!< The command sequence number
+                                FeatherCdh::BQ25756Reg16 regAddr,
+                                U16 value) override;
+
+    //! Handler implementation for command SET_BITS_REG16
+    //!
+    //! reg |= mask on a 16-bit BQ25756E register. Forwarded unconditionally.
+    void SET_BITS_REG16_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                   U32 cmdSeq,           //!< The command sequence number
+                                   FeatherCdh::BQ25756Reg16 regAddr,
+                                   U16 mask) override;
+
+    //! Handler implementation for command CLEAR_BITS_REG16
+    //!
+    //! reg &= ~mask on a 16-bit BQ25756E register. Forwarded unconditionally.
+    void CLEAR_BITS_REG16_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                                     U32 cmdSeq,           //!< The command sequence number
+                                     FeatherCdh::BQ25756Reg16 regAddr,
+                                     U16 mask) override;
 };
 
 }  // namespace FeatherCdh

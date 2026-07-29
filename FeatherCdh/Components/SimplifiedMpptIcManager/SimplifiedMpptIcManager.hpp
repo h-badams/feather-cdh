@@ -52,31 +52,71 @@ class SimplifiedMpptIcManager final : public SimplifiedMpptIcManagerComponentBas
                          U32 context           //!< The call order
                          ) override;
 
-    //! Handler implementation for setRegister
+    //! Handler implementation for writeReg8
     //!
-    //! Register write forwarded from EPSApplication; always honored
-    void setRegister_handler(FwIndexType portNum,  //!< The port number
-                             const FeatherCdh::BQ25756Reg& regAddr,
-                             U32 value) override;
+    //! Verbatim 8-bit register write forwarded from EPSApplication; always honored
+    void writeReg8_handler(FwIndexType portNum,  //!< The port number
+                           const FeatherCdh::BQ25756Reg8& regAddr,
+                           U8 value) override;
+
+    //! Handler implementation for setBitsReg8
+    //!
+    //! 8-bit set-bits (reg |= mask) forwarded from EPSApplication; read-modify-write
+    void setBitsReg8_handler(FwIndexType portNum,  //!< The port number
+                             const FeatherCdh::BQ25756Reg8& regAddr,
+                             U8 mask) override;
+
+    //! Handler implementation for clearBitsReg8
+    //!
+    //! 8-bit clear-bits (reg &= ~mask) forwarded from EPSApplication; read-modify-write
+    void clearBitsReg8_handler(FwIndexType portNum,  //!< The port number
+                               const FeatherCdh::BQ25756Reg8& regAddr,
+                               U8 mask) override;
+
+    //! Handler implementation for writeReg16
+    //!
+    //! Verbatim 16-bit register write forwarded from EPSApplication; always honored
+    void writeReg16_handler(FwIndexType portNum,  //!< The port number
+                            const FeatherCdh::BQ25756Reg16& regAddr,
+                            U16 value) override;
+
+    //! Handler implementation for setBitsReg16
+    //!
+    //! 16-bit set-bits (reg |= mask) forwarded from EPSApplication; read-modify-write
+    void setBitsReg16_handler(FwIndexType portNum,  //!< The port number
+                              const FeatherCdh::BQ25756Reg16& regAddr,
+                              U16 mask) override;
+
+    //! Handler implementation for clearBitsReg16
+    //!
+    //! 16-bit clear-bits (reg &= ~mask) forwarded from EPSApplication; read-modify-write
+    void clearBitsReg16_handler(FwIndexType portNum,  //!< The port number
+                                const FeatherCdh::BQ25756Reg16& regAddr,
+                                U16 mask) override;
 
     // ----------------------------------------------------------------------
     // Private helpers
     // ----------------------------------------------------------------------
 
-    //! Returns true if reg is a 16-bit (2-byte) register, false if 8-bit
-    static bool isReg16Bit(BQ25756Reg reg);
+    //! Read-modify-write an 8-bit register: op selects |= mask or &= ~mask. Aborts without
+    //! writing if the read fails (i2cReadError already emitted). Emits register8Written
+    //! with the post-modify byte on success.
+    void readModifyWrite8(BQ25756RegOp::T op, BQ25756Reg8 reg, U8 mask);
+
+    //! Read-modify-write a 16-bit register. Same abort-on-read-failure contract as above.
+    void readModifyWrite16(BQ25756RegOp::T op, BQ25756Reg16 reg, U16 mask);
 
     //! Write an 8-bit register. Emits i2cWriteError on failure.
-    Drv::I2cStatus writeReg8(BQ25756Reg reg, U8 value);
+    Drv::I2cStatus writeReg8(BQ25756Reg8 reg, U8 value);
 
     //! Write a 16-bit register (little-endian, LSB first). Emits i2cWriteError on failure.
-    Drv::I2cStatus writeReg16(BQ25756Reg reg, U16 value);
+    Drv::I2cStatus writeReg16(BQ25756Reg16 reg, U16 value);
 
     //! Read an 8-bit register into value. Emits i2cReadError on failure.
-    Drv::I2cStatus readReg8(BQ25756Reg reg, U8& value);
+    Drv::I2cStatus readReg8(BQ25756Reg8 reg, U8& value);
 
     //! Read a 16-bit register (little-endian, LSB first) into value. Emits i2cReadError on failure.
-    Drv::I2cStatus readReg16(BQ25756Reg reg, U16& value);
+    Drv::I2cStatus readReg16(BQ25756Reg16 reg, U16& value);
 };
 
 }  // namespace FeatherCdh

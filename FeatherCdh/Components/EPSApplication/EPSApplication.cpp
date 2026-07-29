@@ -55,12 +55,60 @@ void EPSApplication ::schedIn_handler(FwIndexType portNum, U32 context) {
 // Handler implementations for commands
 // ----------------------------------------------------------------------
 
-void EPSApplication ::SET_IC_REGISTER_cmdHandler(FwOpcodeType opCode,
+// All six handlers are pure forwarding: the operation is encoded by which output port
+// is invoked, and MpptIcManager does the read-modify-write for the set/clear variants.
+
+void EPSApplication ::WRITE_REG8_cmdHandler(FwOpcodeType opCode,
+                                            U32 cmdSeq,
+                                            FeatherCdh::BQ25756Reg8 regAddr,
+                                            U8 value) {
+    this->writeReg8_out(0, regAddr, value);
+    this->log_ACTIVITY_HI_icRegister8Forwarded(BQ25756RegOp::WRITE, regAddr, value);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void EPSApplication ::SET_BITS_REG8_cmdHandler(FwOpcodeType opCode,
+                                               U32 cmdSeq,
+                                               FeatherCdh::BQ25756Reg8 regAddr,
+                                               U8 mask) {
+    this->setBitsReg8_out(0, regAddr, mask);
+    this->log_ACTIVITY_HI_icRegister8Forwarded(BQ25756RegOp::SET_BITS, regAddr, mask);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void EPSApplication ::CLEAR_BITS_REG8_cmdHandler(FwOpcodeType opCode,
                                                  U32 cmdSeq,
-                                                 FeatherCdh::BQ25756Reg regAddr,
-                                                 U32 value) {
-    this->setRegister_out(0, regAddr, value);
-    this->log_ACTIVITY_HI_icRegisterForwarded(regAddr, value);
+                                                 FeatherCdh::BQ25756Reg8 regAddr,
+                                                 U8 mask) {
+    this->clearBitsReg8_out(0, regAddr, mask);
+    this->log_ACTIVITY_HI_icRegister8Forwarded(BQ25756RegOp::CLEAR_BITS, regAddr, mask);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void EPSApplication ::WRITE_REG16_cmdHandler(FwOpcodeType opCode,
+                                             U32 cmdSeq,
+                                             FeatherCdh::BQ25756Reg16 regAddr,
+                                             U16 value) {
+    this->writeReg16_out(0, regAddr, value);
+    this->log_ACTIVITY_HI_icRegister16Forwarded(BQ25756RegOp::WRITE, regAddr, value);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void EPSApplication ::SET_BITS_REG16_cmdHandler(FwOpcodeType opCode,
+                                                U32 cmdSeq,
+                                                FeatherCdh::BQ25756Reg16 regAddr,
+                                                U16 mask) {
+    this->setBitsReg16_out(0, regAddr, mask);
+    this->log_ACTIVITY_HI_icRegister16Forwarded(BQ25756RegOp::SET_BITS, regAddr, mask);
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void EPSApplication ::CLEAR_BITS_REG16_cmdHandler(FwOpcodeType opCode,
+                                                  U32 cmdSeq,
+                                                  FeatherCdh::BQ25756Reg16 regAddr,
+                                                  U16 mask) {
+    this->clearBitsReg16_out(0, regAddr, mask);
+    this->log_ACTIVITY_HI_icRegister16Forwarded(BQ25756RegOp::CLEAR_BITS, regAddr, mask);
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 

@@ -2,7 +2,7 @@ module FeatherCdh {
 
     @ Layer 2 Active component. Sole owner of BQ25756E MPPT charge controller over I2C.
     @ No init sequence — device runs on power-on register defaults until the operator
-    @ sends SET_IC_REGISTER commands from the ground. Notably, ADC_CONT (0x2B) must be
+    @ register-access commands from the ground. Notably, ADC_CONT (0x2B) must be
     @ written by the operator before measurement telemetry reflects real values.
     @ Fault interrupts are logged and the INT line is cleared; no re-init is performed.
     active component SimplifiedMpptIcManager {
@@ -28,8 +28,23 @@ module FeatherCdh {
         @ Battery state output to EPSApplication on each tick
         output port batteryStateOut: FeatherCdh.BatteryStatePort
 
-        @ Register write forwarded from EPSApplication; always honored
-        async input port setRegister: FeatherCdh.SetRegisterPort
+        @ Verbatim 8-bit register write forwarded from EPSApplication; always honored
+        async input port writeReg8: FeatherCdh.Register8Port
+
+        @ 8-bit set-bits (reg |= mask) forwarded from EPSApplication; read-modify-write
+        async input port setBitsReg8: FeatherCdh.Register8Port
+
+        @ 8-bit clear-bits (reg &= ~mask) forwarded from EPSApplication; read-modify-write
+        async input port clearBitsReg8: FeatherCdh.Register8Port
+
+        @ Verbatim 16-bit register write forwarded from EPSApplication; always honored
+        async input port writeReg16: FeatherCdh.Register16Port
+
+        @ 16-bit set-bits (reg |= mask) forwarded from EPSApplication; read-modify-write
+        async input port setBitsReg16: FeatherCdh.Register16Port
+
+        @ 16-bit clear-bits (reg &= ~mask) forwarded from EPSApplication; read-modify-write
+        async input port clearBitsReg16: FeatherCdh.Register16Port
 
         # ----------------------------------------------------------------------
         # Events
@@ -43,7 +58,7 @@ module FeatherCdh {
           format "BQ25756E I2C read error at register 0x{x} with status {}" \
           throttle 5
 
-        @ I2C write failed during a setRegister call
+        @ I2C write failed during a register-access call
         event i2cWriteError(
             regAddr: U8,
             status: Drv.I2cStatus
@@ -55,12 +70,23 @@ module FeatherCdh {
         event faultInterrupt severity warning high \
           format "BQ25756E fault interrupt"
 
-        @ setRegister call completed successfully
-        event registerWritten(
-            regAddr: FeatherCdh.BQ25756Reg,
-            value: U32
+        @ An 8-bit register operation completed successfully. value is the byte actually
+        @ written to the device, i.e. the post-modify contents for SET_BITS/CLEAR_BITS.
+        event register8Written(
+            op: FeatherCdh.BQ25756RegOp,
+            regAddr: FeatherCdh.BQ25756Reg8,
+            value: U8
         ) severity activity high \
-          format "BQ25756E register {} written with value {}"
+          format "BQ25756E {} on 8-bit reg {}: wrote 0x{x}"
+
+        @ A 16-bit register operation completed successfully. value is the halfword actually
+        @ written to the device, i.e. the post-modify contents for SET_BITS/CLEAR_BITS.
+        event register16Written(
+            op: FeatherCdh.BQ25756RegOp,
+            regAddr: FeatherCdh.BQ25756Reg16,
+            value: U16
+        ) severity activity high \
+          format "BQ25756E {} on 16-bit reg {}: wrote 0x{x}"
 
         # ----------------------------------------------------------------------
         # Telemetry

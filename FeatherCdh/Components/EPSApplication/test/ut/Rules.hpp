@@ -23,7 +23,12 @@ EPS_RULES_DEF(Tick, Nominal)
 EPS_RULES_DEF(Tick, LowBattery)
 EPS_RULES_DEF(Tick, CriticalBattery)
 EPS_RULES_DEF(Tick, StaleBattery)
-EPS_RULES_DEF(SetIcRegister, Forward)
+EPS_RULES_DEF(RegOp, Write8)
+EPS_RULES_DEF(RegOp, SetBits8)
+EPS_RULES_DEF(RegOp, ClearBits8)
+EPS_RULES_DEF(RegOp, Write16)
+EPS_RULES_DEF(RegOp, SetBits16)
+EPS_RULES_DEF(RegOp, ClearBits16)
 EPS_RULES_DEF(PowerStateGet, Check)
 
 }  // namespace EPSApplicationRules

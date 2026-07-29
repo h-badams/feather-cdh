@@ -29,7 +29,7 @@ BeagleBone Black for real hardware-in-the-loop testing against the BMS board.
 - **`SimplifiedMpptIcManager`, not `MpptIcManager`.** The full five-state manager
   is still an all-TODO skeleton; the simplified one is what has been exercised
   against real hardware. It has no init sequence — the BQ25756E runs on power-on
-  register defaults, so **`ADC_CONT` (0x2B) must be written via `SET_IC_REGISTER`
+  register defaults, so **`ADC_CONT` (0x2B) must be written via `WRITE_REG8`
   before the measurement telemetry reflects real values.**
 
 Two ports are intentionally left unconnected (both are inputs, which is legal):

@@ -110,7 +110,7 @@ Pre-built subtopology plus two standalone infrastructure components. Provides co
 
 | Component | Type | Purpose |
 |-----------|------|---------|
-| `EPSApplication` | Active | Command-driven orchestrator. Reads battery state from `MpptIcManager` each tick; exposes `powerStateGet` synchronous get to `SatStateMachine`; forwards `SET_IC_REGISTER` to `MpptIcManager`. |
+| `EPSApplication` | Active | Command-driven orchestrator. Reads battery state from `MpptIcManager` each tick; exposes `powerStateGet` synchronous get to `SatStateMachine`; forwards the six register-access commands to `MpptIcManager`. |
 | `MpptIcManager` | Active (worker) | Sole owner of BQ25756E over I2C. Five-state SM (RESET → WAIT_RESET → ENABLE → CONFIGURE → RUN). Reads all measurements each tick; handles INT fault interrupt. |
 | `WatchdogPinger` | Passive | Pulses TPS3431SDRBR watchdog GPIO pin each 10 Hz rate group tick. **(PDS-dependent — absent in `FeatherCdhPartialDeployment`)** |
 | `INA3221Manager` | Queued (worker) | Reads all three PDS output rail voltages and currents (12 V, 5 V, 3.3 V) over I2C; emits telemetry only. Stub — does not feed `EPSApplication`. **(PDS-dependent — absent in `FeatherCdhPartialDeployment`)** |
@@ -231,7 +231,8 @@ RESET → WAIT_RESET → ENABLE → CONFIGURE → RUN
 | Source | Destination | Data |
 |--------|-------------|------|
 | `MpptIcManager.batteryStateOut` | `EPSApplication.batteryStateIn` | BQ25756E measurements and status (vbatt_mV, ibatt_raw, vac_mV, iac_raw, vfb_mV, ts_raw, chargingState, chargerStatus2/3, faultStatus, faultFlag, mppt_enabled) |
-| `EPSApplication.setRegister` | `MpptIcManager.setRegister` | Register write forwarded from `SET_IC_REGISTER` ground command (`BQ25756Reg`, `U32`) |
+| `EPSApplication.{write,setBits,clearBits}Reg8` | `MpptIcManager.{write,setBits,clearBits}Reg8` | 8-bit register ops forwarded from the ground commands (`BQ25756Reg8`, `U8`); one connection per operation |
+| `EPSApplication.{write,setBits,clearBits}Reg16` | `MpptIcManager.{write,setBits,clearBits}Reg16` | 16-bit equivalents (`BQ25756Reg16`, `U16`) |
 | `EPSApplication.powerStateGet` (sync get) | `SatStateMachine` | Cached `PowerState` struct (pulled by `SatStateMachine` each 1 Hz tick) |
 | `SatStateMachine.commsModeOut` | `CommsApplication.commsModeIn` | Mode command (`Comms.Mode`) |
 | `CommsApplication.comQueueRun` | `ComCcsds.comQueue.run` | ComQueue drain trigger (fired only in `Comms.Mode.Normal`) |

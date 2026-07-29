@@ -46,9 +46,39 @@ TEST(EPSApplication, TickStaleBattery) {
     rule.apply(state);
 }
 
-TEST(EPSApplication, SetIcRegisterForward) {
+TEST(EPSApplication, RegOpWrite8) {
     EPSApplicationTestState state;
-    SetIcRegister::Forward rule;
+    RegOp::Write8 rule;
+    rule.apply(state);
+}
+
+TEST(EPSApplication, RegOpSetBits8) {
+    EPSApplicationTestState state;
+    RegOp::SetBits8 rule;
+    rule.apply(state);
+}
+
+TEST(EPSApplication, RegOpClearBits8) {
+    EPSApplicationTestState state;
+    RegOp::ClearBits8 rule;
+    rule.apply(state);
+}
+
+TEST(EPSApplication, RegOpWrite16) {
+    EPSApplicationTestState state;
+    RegOp::Write16 rule;
+    rule.apply(state);
+}
+
+TEST(EPSApplication, RegOpSetBits16) {
+    EPSApplicationTestState state;
+    RegOp::SetBits16 rule;
+    rule.apply(state);
+}
+
+TEST(EPSApplication, RegOpClearBits16) {
+    EPSApplicationTestState state;
+    RegOp::ClearBits16 rule;
     rule.apply(state);
 }
 
@@ -81,11 +111,19 @@ TEST(EPSApplication, RandomScenario) {
     Tick::Nominal rNominal;
     Tick::LowBattery rLow;
     Tick::CriticalBattery rCritical;
-    SetIcRegister::Forward rSetReg;
+    RegOp::Write8 rWrite8;
+    RegOp::SetBits8 rSetBits8;
+    RegOp::ClearBits8 rClearBits8;
+    RegOp::Write16 rWrite16;
+    RegOp::SetBits16 rSetBits16;
+    RegOp::ClearBits16 rClearBits16;
     PowerStateGet::Check rGet;
 
     STest::Rule<EPSApplicationTestState>* rules[] = {
-        &rReceive, &rNominal, &rLow, &rCritical, &rSetReg, &rGet
+        &rReceive, &rNominal, &rLow, &rCritical,
+        &rWrite8, &rSetBits8, &rClearBits8,
+        &rWrite16, &rSetBits16, &rClearBits16,
+        &rGet
     };
     STest::RandomScenario<EPSApplicationTestState> random("EPSRandom", rules,
                                                           FW_NUM_ARRAY_ELEMENTS(rules));
