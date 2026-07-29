@@ -138,10 +138,10 @@ Drv::I2cStatus SimplifiedMpptIcManager::writeReg8(BQ25756Reg reg, U8 value) {
 }
 
 Drv::I2cStatus SimplifiedMpptIcManager::writeReg16(BQ25756Reg reg, U16 value) {
-    // Big-endian: MSB first
+    // Little-endian: LSB first
     U8 buf[3] = { static_cast<U8>(reg.e),
-                  static_cast<U8>(value >> 8),
-                  static_cast<U8>(value & 0xFF) };
+                  static_cast<U8>(value & 0xFF),
+                  static_cast<U8>(value >> 8) };
     Fw::Buffer txBuf(buf, sizeof(buf));
     Drv::I2cStatus status = this->busWrite_out(0, BQ25756E_ADDR, txBuf);
     if (status != Drv::I2cStatus::I2C_OK) {
@@ -171,8 +171,8 @@ Drv::I2cStatus SimplifiedMpptIcManager::readReg16(BQ25756Reg reg, U16& value) {
         this->log_WARNING_HI_i2cReadError(static_cast<U8>(reg.e), status);
         return status;
     }
-    // Big-endian: MSB first
-    value = static_cast<U16>((rxBytes[0] << 8) | rxBytes[1]);
+    // Little-endian: rxBytes[0] is LSB, rxBytes[1] is MSB
+    value = static_cast<U16>((static_cast<U16>(rxBytes[1]) << 8) | rxBytes[0]);
     return status;
 }
 

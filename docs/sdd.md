@@ -140,7 +140,7 @@ Pre-built subtopology plus two standalone infrastructure components. Provides co
 | `RateGroupDriver` | — | Passive | Divides hardware timer interrupt into rate signals |
 | `RateGroup10Hz` | — | Active | 10 Hz scheduling |
 | `RateGroup1Hz` | — | Active | 1 Hz scheduling |
-| `LinuxI2cDriver` (×2) | 1 | Passive | Both instances open the same physical I2C bus (`/dev/i2c-N`); addresses are per-transaction args. F Prime `guarded input` ports cannot be shared across components, so one instance per component: `MpptIcManager` (BQ25756E, 0x6B) and `INA3221Manager` (addr TBD). |
+| `LinuxI2cDriver` (×2) | 1 | Passive | Both instances open the same physical I2C bus (`/dev/i2c-N`); addresses are per-transaction args. F Prime `guarded input` ports cannot be shared across components, so one instance per component: `MpptIcManager` (BQ25756E, 0x6A) and `INA3221Manager` (addr TBD). |
 | `LinuxUartDriver` | 1 | Passive | HC-12 radio UART. Has `run: Svc.Sched` port for telemetry — wired to `RateGroup1Hz`. |
 | `LinuxGpioDriver` (×3) | 1 | Passive | One instance per GPIO pin: (1) TPS3431S WDI output → `WatchdogPinger.watchdogPing`; (2) HC-12 SET output → `HC12Manager.setPin`; (3) BQ25756E INT input → `MpptIcManager.intPin` (fires `gpioInterrupt: Svc.Cycle`). |
 

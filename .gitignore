@@ -11,6 +11,12 @@ build-fprime-*
 /.claude/
 /datasheets/
 
+# Submodules belonging to the freertos-m4-wip branch only. They are not
+# registered in this branch's .gitmodules, so they would otherwise show up as
+# untracked directories whenever the working tree has been on that branch.
+/lib/FreeRTOS-SAMD51/
+/lib/fprime-featherm4-freertos/
+
 # Misc
 /venv/
 /fprime-venv/

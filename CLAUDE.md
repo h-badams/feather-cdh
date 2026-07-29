@@ -60,7 +60,7 @@ Layer 2 — Hardware Managers (*Manager)
                            upward and Drv.ByteStreamDriverClient downward toward LinuxUartDriver
 
 Layer 1 — F' Native Bus Drivers (*Driver)
-    LinuxI2cDriver (×2)  ← one per I2C device: BQ25756E (0x6B), INA3221 (addr TBD)
+    LinuxI2cDriver (×2)  ← one per I2C device: BQ25756E (0x6A), INA3221 (addr TBD)
     LinuxUartDriver      ← UART to HC-12 radio
     LinuxGpioDriver (×3) ← TPS3431S WDI output, HC-12 SET output, BQ25756E INT input
 ```
@@ -130,7 +130,7 @@ Health-monitored: **no**.
 
 ## BQ25756E Register Map
 
-**I2C address: `0x6B`**
+**I2C address: `0x6A`**
 
 Register addresses are also documented in `datasheets/bq25756e.pdf`.
 
@@ -192,7 +192,7 @@ Register addresses are also documented in `datasheets/bq25756e.pdf`.
 - `VFB_ADC` (0x39): 2 mV/LSB
 - `CHARGE_CURR_LIM` (0x02): bits [10:2], 50 mA/LSB
 - `IBAT_ADC`, `IAC_ADC`, `TS_ADC` scaling: TBD (confirm from datasheet)
-- I2C byte order: big-endian (MSB first) for all 16-bit registers
+- I2C byte order: **little-endian (LSB first)** for all 16-bit registers. Per the BQ25756E datasheet: "All 16-bit registers are defined as Little Endian, with the most-significant byte allocated to the higher address."
 
 **CHARGER_STATUS_1 (0x21) bits [2:0] charging state enum:**
 0x00=Not Charging, 0x01=Trickle, 0x02=Pre-charge, 0x03=Fast-charge (CC), 0x04=Taper (CV), 0x05=Reserved, 0x06=Top-off Timer, 0x07=Termination Done
@@ -252,49 +252,62 @@ The radio link uses an **HC-12 433 MHz UART module** as a transparent byte pipe.
 
 ---
 
-## Deployments
+## Deployments  (branch: `eps-test`)
 
-The project currently builds **three** deployments, each with its own `Top/` topology under `FeatherCdh/`. Only one is registered in `FeatherCdh/CMakeLists.txt` at a time (uncomment the desired `add_fprime_subdirectory(...)`); the ESP32 deployment is the one currently active.
+This branch builds **one** deployment, `FeatherCdhEpsTestDeployment`, registered
+in `FeatherCdh/CMakeLists.txt`. It targets **Linux only**.
 
-| Deployment | Platform / toolchain | Purpose |
-|------------|----------------------|---------|
-| `FeatherCdhDesktopDeployment` | native / `arm-hf-linux` (Linux) | Full-feature host build for unblocking software development and GDS testing. Richest topology. |
-| `FeatherCdhPartialDeployment` | native Linux | BMS + radio only subset (no PDS components), host-side. Mirrors Desktop but uses `uartDriver` for the HC-12 link. |
-| `FeatherCdhEsp32Deployment` | `esp32s3` (ESP32-S3, Arduino core + its bundled FreeRTOS, `fprime-arduino` + `fprime-baremetal`) | The actual flight-target build. Trimmed topology to fit MCU/FreeRTOS/Arduino-core constraints. |
+| Target | Toolchain | Purpose |
+|--------|-----------|---------|
+| WSL host | `native` (default) | Software development and GDS testing. Build with `-DFPRIME_USE_STUBBED_DRIVERS=ON` — there is no `/dev/i2c-*` on WSL. |
+| BeagleBone Black | `arm-hf-linux` | Real HIL testing against the BMS board. ARMv7 Cortex-A8, hard float. **Not yet validated** — no cross-compiler installed as of branch creation. |
 
-### Topology differences (instances)
+See `FeatherCdh/FeatherCdhEpsTestDeployment/README.md` for build commands and caveats.
 
-| Instance role | Desktop | Partial | ESP32 |
-|---------------|:-------:|:-------:|:-----:|
-| Rate source | `linuxTimer` | `linuxTimer` | `hardwareRateDriver` (Arduino) |
-| Time | `posixTime` | `posixTime` | `arduinoTime` |
-| Comms byte stream | `comDriver` (TCP) | `uartDriver` | `streamDriver` (`Arduino.StreamDriver`, UART) |
-| Core app + EPS + Comms stack | ✅ | ✅ | ✅ (`satStateMachine`, `epsApplication`, `commsApplication`, `mpptIcManager`, `hc12Manager`, `i2cDriverBms`, `gpioDriverSetPin`) |
-| `cmdSeq` (command sequencer) | ✅ | ✅ | ❌ cut |
-| `systemResources` | ✅ | ✅ | ❌ cut |
-| `gpioDriverInt` (BQ25756E INT input) | ✅ | ✅ | ❌ cut |
-| Param persistence | — | — | `FileHandling.prmDb` |
+### Scope on this branch
 
-> Note: `WatchdogPinger` and `INA3221Manager` (PDS-dependent) are not instantiated in **any** of the current topologies — they are built as libraries but excluded pending PDS bring-up.
+Only the EPS signal chain plus CDH/comms boilerplate is built:
 
-### ESP32 deployment: changes vs. a stock `fprime-arduino` setup
+| Built | Excluded (present in tree, commented out of `Components/CMakeLists.txt`) |
+|-------|--------------------------------------------------------------------------|
+| `EPSApplication` | `MpptIcManager` (full — still an all-TODO skeleton) |
+| `SimplifiedMpptIcManager` | `SatStateMachine`, `CommsApplication` |
+| | `HC12Manager` |
+| | `INA3221Manager`, `WatchdogPinger` (PDS-dependent) |
 
-Getting the ESP32-S3 build to compile/link required deviations from a vanilla `fprime-arduino` deployment and patches to the `fprime-arduino` submodule itself:
+Consequences worth remembering:
 
-1. **Deployment `CMakeLists.txt` must call the Arduino finalize hook.** `FeatherCdh/FeatherCdhEsp32Deployment/CMakeLists.txt` needs `restrict_platforms(ArduinoFw)` and, after `register_fprime_deployment(...)`, `finalize_arduino_executable("${FPRIME_CURRENT_MODULE}")`. Without it the `arduino-cli-sketch/` directory (containing `build_opt.h`, the precompiled Arduino core, and loose objects) is never generated, and the build fails with `build_opt.h: No such file or directory`. This matches the official `fprime-arduino-deployment-cookiecutter` template — the original deployment CMakeLists was missing both lines.
+- **`SatStateMachine` and `CommsApplication` must be cut or kept together.**
+  `SatStateMachine.commsModeOut` has no sink other than `CommsApplication`.
+- **`ComCcsds.comQueue.run` is driven by the 10 Hz rate group**, because
+  `CommsApplication` — normally its sole driver — is absent. Without that
+  connection the build succeeds and nothing is ever downlinked.
+- **`ComCcsds.Subtopology` is imported, not `ComCcsds.FramingSubtopology`.** The
+  former bundles `Svc.ComStub` as the Com Adapter and makes all 5 `Svc.Com`
+  connections internally. The flight design uses the latter with `HC12Manager`
+  supplying those endpoints.
+- `epsApplication.powerStateGet` and `mpptIcManager.intPin` are intentionally
+  unconnected. Both are inputs, so this is legal.
+- Telemetry uses the stock `Svc.TlmChan` from `CdhCore.Subtopology` — no
+  `TlmPacketizer` and no packet list to maintain.
 
-2. **`fprime-arduino` `Arduino/Os/File.cpp` patched for the ESP32 core's filesystem API.** The stock `open()` passes SdFat-style **integer** POSIX flags (`O_RDONLY`, `FILE_WRITE`, …) to `SD.open()`, but ESP32 core 2.0.9's `fs::FS::open(const char* path, const char* mode, bool create)` takes a **mode string** (`"r"/"w"/"a"`). `open()` was rewritten to map the F´ `Mode` enum onto ESP32 string modes + a `create` flag.
+### Port naming across fprime versions
 
-3. **`fprime-arduino` `Arduino/Os/CMakeLists.txt` include-path glob hack.** `target_use_arduino_libraries("SD")` did not reliably propagate the transitive header chain (`SD.h` → `FS.h` → …) under this toolchain, so the bundled ESP32 core libraries and user libraries are globbed onto the include path explicitly.
+A trap worth recording. `Svc.ComStub` keeps the **legacy** `drv*` port names
+(`drvSendOut`, `drvConnected`, `drvReceiveIn`, `drvReceiveReturnOut`) in both
+v4.1.x and v4.2.x. The newer
+`toByteStreamDriver` / `byteStreamDriverReady` / `fromByteStreamDriver` /
+`fromByteStreamDriverReturn` names apply **only** to components importing
+`Drv.PassiveByteStreamDriverClient` (which is what `HC12Manager` was migrated to
+on the `freertos-m4-wip` branch, against fprime v4.1.1).
 
-### Functionality cut due to hardware / FreeRTOS / Arduino-core constraints
+### Other branches
 
-- **`cmdSeq` (Command Sequencer) removed** — sequence file storage/replay is not carried on the MCU build.
-- **`systemResources` removed** — host-style CPU/memory resource telemetry is not meaningful/available on the bare MCU.
-- **BQ25756E interrupt path (`gpioDriverInt`) removed** — `MpptIcManager`'s `intPin`-driven RUN→RESET interrupt is dropped; the device is polled instead. (The host deployments keep the interrupt GPIO.)
-- **File/SD semantics are approximate** — the ESP32 `fs::FS` string-mode `open()` cannot express F´'s full mode set: `OPEN_WRITE`, `OPEN_SYNC_WRITE`, and `OPEN_CREATE` all collapse to `"w"`, and the `OVERWRITE`/`O_EXCL` (exclusive-create) distinction is lost. Acceptable only because file I/O is limited to `PrmDb` persistence.
-- **OS layer is the `fprime-baremetal`/Arduino virtualization**, not full POSIX — the ESP32-S3 runs the Arduino core's bundled FreeRTOS, and the F´ scheduler uses the baremetal scheduler (`FPRIME_USE_BAREMETAL_SCHEDULER ON` in `esp32s3.cmake`).
-
+- **`freertos-m4-wip`** — the Feather M4 (SAMD51) + real FreeRTOS work, plus the
+  ESP32 and host deployments. That branch pins `lib/fprime` to **v4.1.1** and
+  needs `fprime-tools`/`fprime-gds` 4.1.0 + `fprime-fpp` 3.1.0 in the venv. This
+  branch pins **v4.2.x** (`8a62e45`) and needs 4.2.1 / 3.2.0. The venv is shared,
+  so **switching branches requires `pip install -r lib/fprime/requirements.txt`.**
 ---
 
 ## Repository Structure
@@ -321,28 +334,43 @@ feather-cdh/
 │   └── Comms/
 │       ├── CommsApplication.md
 │       └── HC12Manager.md
+├── config/
+│   ├── AcConstants.fpp                 ← ActiveRateGroupOutputPorts 10 → 12, etc.
+│   └── PlatformCfg.fpp                 ← FW_FILE/DIRECTORY_HANDLE_MAX_SIZE → 64
 └── FeatherCdh/
     ├── CMakeLists.txt
     ├── Types/
     │   ├── CMakeLists.txt
     │   └── Types.fpp                   ← Sat.Mode, Comms.Mode, BQ25756Reg, BatteryState, PowerState, custom ports
-    └── Components/
-        ├── CMakeLists.txt
-        ├── SatStateMachine/
-        │   └── SatStateMachine.fpp
-        ├── EPSApplication/
-        │   └── EPSApplication.fpp
-        ├── MpptIcManager/
-        │   └── MpptIcManager.fpp
-        ├── INA3221Manager/
-        │   └── INA3221Manager.fpp
-        ├── WatchdogPinger/
-        │   └── WatchdogPinger.fpp
-        ├── CommsApplication/
-        │   └── CommsApplication.fpp
-        └── HC12Manager/
-            └── HC12Manager.fpp
+    ├── Components/
+    │   ├── CMakeLists.txt              ← only the two below are uncommented on this branch
+    │   ├── EPSApplication/             ← BUILT
+    │   ├── SimplifiedMpptIcManager/    ← BUILT
+    │   ├── MpptIcManager/              ← excluded (all-TODO skeleton)
+    │   ├── SatStateMachine/            ← excluded
+    │   ├── CommsApplication/           ← excluded
+    │   ├── HC12Manager/                ← excluded
+    │   ├── INA3221Manager/             ← excluded (PDS-dependent)
+    │   └── WatchdogPinger/             ← excluded (PDS-dependent)
+    └── FeatherCdhEpsTestDeployment/
+        ├── CMakeLists.txt              ← restrict_platforms(Linux)
+        ├── Main.cpp
+        ├── README.md                   ← build instructions, WSL + BeagleBone
+        ├── fprime-gds.yml
+        └── Top/
+            ├── CMakeLists.txt
+            ├── instances.fpp
+            ├── topology.fpp
+            ├── FeatherCdhEpsTestDeploymentTopology.{hpp,cpp}
+            └── FeatherCdhEpsTestDeploymentTopologyDefs.hpp
 ```
+
+> Note: `config/` deliberately contains only these two overrides on this branch.
+> `settings.ini` does **not** set `config_directory`, so nothing else dropped in
+> `config/` shadows a framework default. The `freertos-m4-wip` branch adds
+> `FpConfig.h`, `FpConstants.fpp`, and `TlmChanImplCfg.hpp` there to squeeze SRAM
+> on the SAMD51; those are inappropriate for Linux (notably
+> `TLMCHAN_HASH_BUCKETS = 50`, below this topology's channel count).
 
 ---
 
@@ -477,8 +505,8 @@ If a component's `register_fprime_ut()` references test source files that don't 
 3. **Application components do not know the satellite's mode representation.** They receive their own subsystem mode enum from SatStateMachine. They must not import or reference `Sat::Mode` or `Sat::StandbySubmode`.
 4. **CommsApplication controls the ComQueue drain rate.** It is the sole driver of `comQueue.run`. In `Safe` mode the drain fires every `SAFE_DRAIN_DIVISOR` ticks (default 1 Hz); in `Normal` mode it fires each 10 Hz tick. Event severity filtering (ActiveLogger) and telemetry packet filtering (TlmPacketizer) are separately configurable via ground command.
 5. **No DeployPanelsManager.** The burn wire is not on the PDS board. `DEPLOY_PANELS` command does not exist.
-6. **Three deployments** (see the **Deployments** section above): `FeatherCdhDesktopDeployment` and `FeatherCdhPartialDeployment` (host/Linux) and `FeatherCdhEsp32Deployment` (the ESP32-S3 flight target). PDS-dependent components (`WatchdogPinger`, `INA3221Manager`, their drivers) are not instantiated in any current topology — built as libraries but absent, pending PDS bring-up.
+6. **One deployment on this branch** (see the **Deployments** section above): `FeatherCdhEpsTestDeployment`, Linux-only (`native` on WSL, `arm-hf-linux` for the BeagleBone Black). PDS-dependent components (`WatchdogPinger`, `INA3221Manager`, their drivers) are excluded pending PDS bring-up, as are `SatStateMachine`, `CommsApplication`, and `HC12Manager`.
 7. **BQ25756E interface is plain I2C.** `MpptIcManager` uses direct I2C read/write calls — no complex class hierarchy.
-8. **HC-12 is the radio link.** `HC12Manager` is the Com Adapter: it implements `Svc.Com` upward (replacing `Svc.ComStub`) and `Drv.ByteStreamDriverClient` downward toward `LinuxUartDriver`. The project uses `ComCcsds.FramingSubtopology` (no ComStub instance).
+8. **HC-12 is the radio link** — in the *flight* design. `HC12Manager` is the Com Adapter: it implements `Svc.Com` upward (replacing `Svc.ComStub`) and `Drv.ByteStreamDriverClient` downward toward `LinuxUartDriver`, with `ComCcsds.FramingSubtopology` (no ComStub instance). **On this branch there is no radio:** `ComCcsds.Subtopology` is imported instead, supplying the stock `Svc.ComStub` over a `Drv.TcpClient` link to the GDS.
 9. **`BQ25756Reg` enum** (register names for `SET_IC_REGISTER` command) should be defined to match the register table above, with human-readable names replacing raw hex addresses.
 10. **WatchdogPinger runs at 10 Hz.** TPS3431S minimum WDI pulse width is 50 ns — assert then immediately deassert with no delay needed. PDS window watchdog must be configured for a compatible window around 10 Hz.

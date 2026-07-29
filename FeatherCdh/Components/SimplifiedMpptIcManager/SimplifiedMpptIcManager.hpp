@@ -30,7 +30,7 @@ class SimplifiedMpptIcManager final : public SimplifiedMpptIcManagerComponentBas
     // ----------------------------------------------------------------------
 
     //! BQ25756E I2C device address
-    static constexpr U8 BQ25756E_ADDR = 0x6B;
+    static constexpr U8 BQ25756E_ADDR = 0x6A;
 
     // ----------------------------------------------------------------------
     // Handler implementations for typed input ports
@@ -69,13 +69,13 @@ class SimplifiedMpptIcManager final : public SimplifiedMpptIcManagerComponentBas
     //! Write an 8-bit register. Emits i2cWriteError on failure.
     Drv::I2cStatus writeReg8(BQ25756Reg reg, U8 value);
 
-    //! Write a 16-bit register (big-endian, MSB first). Emits i2cWriteError on failure.
+    //! Write a 16-bit register (little-endian, LSB first). Emits i2cWriteError on failure.
     Drv::I2cStatus writeReg16(BQ25756Reg reg, U16 value);
 
     //! Read an 8-bit register into value. Emits i2cReadError on failure.
     Drv::I2cStatus readReg8(BQ25756Reg reg, U8& value);
 
-    //! Read a 16-bit register (big-endian) into value. Emits i2cReadError on failure.
+    //! Read a 16-bit register (little-endian, LSB first) into value. Emits i2cReadError on failure.
     Drv::I2cStatus readReg16(BQ25756Reg reg, U16& value);
 };
 

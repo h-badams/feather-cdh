@@ -1,13 +1,13 @@
 // ======================================================================
-// \title  FeatherCdhEsp32DeploymentTopology.hpp
+// \title  FeatherCdhEpsTestDeploymentTopology.hpp
 // \brief header file containing the topology instantiation definitions
 //
 // ======================================================================
-#ifndef FEATHERCDHESP32DEPLOYMENT_FEATHERCDHESP32DEPLOYMENTTOPOLOGY_HPP
-#define FEATHERCDHESP32DEPLOYMENT_FEATHERCDHESP32DEPLOYMENTTOPOLOGY_HPP
-// Included for access to FeatherCdhEsp32Deployment::TopologyState and FeatherCdhEsp32Deployment::ConfigObjects::pingEntries. These definitions are required by the
+#ifndef FEATHERCDHEPSTESTDEPLOYMENT_FEATHERCDHEPSTESTDEPLOYMENTTOPOLOGY_HPP
+#define FEATHERCDHEPSTESTDEPLOYMENT_FEATHERCDHEPSTESTDEPLOYMENTTOPOLOGY_HPP
+// Included for access to FeatherCdh::TopologyState and the ping entries. These definitions are required by the
 // autocoder, but are also used in this hand-coded topology.
-#include <FeatherCdh/FeatherCdhEsp32Deployment/Top/FeatherCdhEsp32DeploymentTopologyDefs.hpp>
+#include <FeatherCdh/FeatherCdhEpsTestDeployment/Top/FeatherCdhEpsTestDeploymentTopologyDefs.hpp>
 
 namespace FeatherCdh {
 /**
@@ -29,10 +29,7 @@ namespace FeatherCdh {
  * inserted between step 3 and 5. Step 7 may come before or after the active component initializations. Since these
  * custom tasks often start radio communication it is convenient to start them last.
  *
- * The state argument carries command line inputs used to setup the topology. For an explanation of the required type
- * FeatherCdhEsp32Deployment::TopologyState see: FeatherCdhEsp32DeploymentTopologyDefs.hpp.
- *
- * \param state: object shuttling CLI arguments (e.g. hostname/port, or UART baudrate) needed to construct the topology
+ * \param state: object shuttling CLI arguments (hostname/port) needed to construct the topology
  */
 void setupTopology(const TopologyState& state);
 
@@ -46,39 +43,28 @@ void setupTopology(const TopologyState& state);
  *   2. Call the autocoded `freeThreads()` function to join to the tasks started by `startTasks()`
  *   3. Stop the tasks not owned by active components
  *   4. Join to the tasks not owned by active components
- *   5. Deallocate other resources
- *   6. Call the autocoded `tearDownComponents()` function to tear down component-owned resources
- *   7. Call the autocoded `deinitComponents()` function to finish component shutdown
+ *   5. Call the autocoded `tearDownComponents()` function to tear down component-owned resources
+ *   6. Call the autocoded `deinitComponents()` function to finish component shutdown
  *
- * Step 1, 2, 3, and 4 must occur in-order as the tasks must be stopped before being joined. These tasks must be stopped
- * and joined before any active resources may be deallocated.
- *
- * For an explanation of the required type FeatherCdh::TopologyState see: FeatherCdhTopologyDefs.hpp.
+ * Steps 1, 2, 3, and 4 must occur in-order as the tasks must be stopped before being joined.
  *
  * \param state: state object provided to setupTopology
  */
 void teardownTopology(const TopologyState& state);
 
 /**
- * \brief cycle the rate group driver at a crude rate
+ * \brief cycle the rate group driver
  *
- * The reference topology does not have a true 1Hz input clock for the rate group driver because it is designed to
- * operate across various computing endpoints (e.g. laptops) where a clear 1Hz source may not be easily and generically
- * achieved. This function mimics the cycling via a Task::delay(milliseconds) loop that manually invokes the ISR call
- * to the example block driver.
- *
- *
- * This loop is stopped via a stopRateGroups call.
- *
+ * Starts the Svc::LinuxTimer at the supplied interval. This blocks until stopRateGroups() is called.
  */
-void startRateGroups(const Fw::TimeInterval& interval = Fw::TimeInterval(1,0));
+void startRateGroups(const Fw::TimeInterval& interval = Fw::TimeInterval(1, 0));
 
 /**
- * \brief stop the rate groups 
+ * \brief stop the rate groups
  *
  * This stops the cycle started by startRateGroups.
  */
 void stopRateGroups();
 
-} // namespace FeatherCdh
+}  // namespace FeatherCdh
 #endif

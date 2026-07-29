@@ -1,20 +1,14 @@
 // ======================================================================
-// \title  FeatherCdhDesktopDeploymentTopology.cpp
+// \title  FeatherCdhEpsTestDeploymentTopology.cpp
 // \brief cpp file containing the topology instantiation code
 //
 // ======================================================================
 // Provides access to autocoded functions
-#include <FeatherCdh/FeatherCdhDesktopDeployment/Top/FeatherCdhDesktopDeploymentTopologyAc.hpp>
-
-// Necessary project-specified types
-#include <Fw/Types/MallocAllocator.hpp>
+#include <FeatherCdh/FeatherCdhEpsTestDeployment/Top/FeatherCdhEpsTestDeploymentTopologyAc.hpp>
 
 // Public functions for use in main program are namespaced with deployment module FeatherCdh
 // This is also the namespace where the topology components are instantiated by FPP.
 namespace FeatherCdh {
-
-// Instantiate a malloc allocator for cmdSeq buffer allocation
-Fw::MallocAllocator mallocator;
 
 // Divide the 100 ms base tick into a 10 Hz group (divisor 1) and a 1 Hz group (divisor 10).
 Svc::RateGroupDriver::DividerSet rateGroupDivisorsSet{{{1, 0}, {10, 0}}};
@@ -32,8 +26,10 @@ enum TopologyConstants {
  * \brief configure/setup components in project-specific way
  *
  * This is a *helper* function which configures/sets up each component requiring project specific input. This includes
- * allocating resources, passing-in arguments, etc. This function may be inlined into the topology setup function if
- * desired, but is extracted here for clarity.
+ * allocating resources, passing-in arguments, etc.
+ *
+ * Note: unlike the flight deployments there is no Svc::CmdSequencer here, so no
+ * Fw::MallocAllocator and no sequence buffer allocation are required.
  */
 void configureTopology() {
     // Rate group driver needs a divisor list
@@ -42,9 +38,6 @@ void configureTopology() {
     // Rate groups require context arrays.
     rateGroup10Hz.configure(rateGroup10HzContext, FW_NUM_ARRAY_ELEMENTS(rateGroup10HzContext));
     rateGroup1Hz.configure(rateGroup1HzContext, FW_NUM_ARRAY_ELEMENTS(rateGroup1HzContext));
-
-    // Command sequencer needs to allocate memory to hold contents of command sequences
-    cmdSeq.allocateBuffer(0, mallocator, 5 * 1024);
 }
 
 void setupTopology(const TopologyState& state) {
@@ -61,7 +54,7 @@ void setupTopology(const TopologyState& state) {
     if (state.hostname != nullptr && state.port != 0) {
         comDriver.configure(state.hostname, state.port);
     }
-    // Project-specific component configuration. Function provided above. May be inlined, if desired.
+    // Project-specific component configuration. Function provided above.
     configureTopology();
     // Autocoded parameter loading. Function provided by autocoder.
     loadParameters();
@@ -78,8 +71,8 @@ void setupTopology(const TopologyState& state) {
 void startRateGroups(const Fw::TimeInterval& interval) {
     // The timer component drives the fundamental tick rate of the system.
     // Svc::RateGroupDriver will divide this down to the slower rate groups.
-    // This call will block until the stopRateGroups() call is made.
-    // For this Linux demo, that call is made from a signal handler.
+    // This call will block until the stopRateGroups() call is made,
+    // which for this deployment happens from a signal handler.
     linuxTimer.startTimer(interval);
 }
 
@@ -95,9 +88,6 @@ void teardownTopology(const TopologyState& state) {
     // Other task clean-up.
     comDriver.stop();
     (void)comDriver.join();
-
-    // Resource deallocation
-    cmdSeq.deallocateBuffer(mallocator);
 
     tearDownComponents(state);
     deinitComponents(state);

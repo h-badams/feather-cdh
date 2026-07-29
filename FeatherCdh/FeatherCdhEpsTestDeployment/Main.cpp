@@ -1,10 +1,10 @@
 // ======================================================================
 // \title  Main.cpp
-// \brief main program for the F' application. Intended for CLI-based systems (Linux, macOS)
+// \brief main program for the F' application. Intended for CLI-based systems (Linux)
 //
 // ======================================================================
 // Used to access topology functions
-#include <FeatherCdh/FeatherCdhDesktopDeployment/Top/FeatherCdhDesktopDeploymentTopology.hpp>
+#include <FeatherCdh/FeatherCdhEpsTestDeployment/Top/FeatherCdhEpsTestDeploymentTopology.hpp>
 // OSAL initialization
 #include <Os/Os.hpp>
 // Used for signal handling shutdown
@@ -18,10 +18,6 @@
 
 /**
  * \brief print command line help message
- *
- * This will print a command line help message including the available command line arguments.
- *
- * @param app: name of application
  */
 void print_usage(const char* app) {
     Fw::Logger::log("Usage: ./%s [options]\n-a\thostname/IP address\n-p\tport_number\n", app);
@@ -29,11 +25,6 @@ void print_usage(const char* app) {
 
 /**
  * \brief shutdown topology cycling on signal
- *
- * The reference topology allows for a simulated cycling of the rate groups. This simulated cycling needs to be stopped
- * in order for the program to shutdown. This is done via handling signals such that it is performed via Ctrl-C
- *
- * @param signum
  */
 static void signalHandler(int signum) {
     FeatherCdh::stopRateGroups();
@@ -41,9 +32,6 @@ static void signalHandler(int signum) {
 
 /**
  * \brief execute the program
- *
- * This F´ program is designed to run in standard environments (e.g. Linux/macOs running on a laptop). Thus it uses
- * command line inputs to specify how to connect.
  *
  * @param argc: argument count supplied to program
  * @param argv: argument values supplied to program

@@ -16,8 +16,8 @@ Key facts confirmed from the HS2-EPS-flightSW reference code and register file:
 
 | Property | Value |
 |----------|-------|
-| I2C address | `0x6B` (7-bit) |
-| I2C byte order | Big-endian (MSB first) for 16-bit registers |
+| I2C address | `0x6A` (7-bit) |
+| I2C byte order | Little-endian (LSB first) for 16-bit registers — per datasheet: "All 16-bit registers are defined as Little Endian, with the most-significant byte allocated to the higher address." |
 | Hardware RESET pin | **None** — BQ25756E has no hardware reset GPIO. Software register reset: `REG_RST` (bit 7 of `POW_PATH_REV_CONT` 0x19). Writing 1 resets all registers to power-on defaults; bit self-clears after reset. |
 | ADC enable | `ADC_CONT` (0x2B) — write to enable ADC and select one-shot or continuous mode |
 | ADC channel enable | `ADC_CHANNEL_CONT` (0x2C) — write to enable individual measurement channels |
@@ -121,7 +121,7 @@ CONFIGURE
                → RUN
 
 RUN
-  └─ (on tick) read measurement registers (big-endian, 16-bit):
+  └─ (on tick) read measurement registers (little-endian, 16-bit):
                  VBAT_ADC (0x33) → vbatt = raw × 2 mV
                  IBAT_ADC (0x2F) → ibatt (scaling TBD)
                  VAC_ADC  (0x31) → vac   = raw × 2 mV
@@ -160,7 +160,7 @@ RUN
 - **No hardware reset pin; software reset via REG_RST.** The BQ25756E has no hardware RESET GPIO. Software register reset is available: `REG_RST` is bit 7 of `POW_PATH_REV_CONT` (0x19). Writing 1 resets all registers to power-on defaults; the bit self-clears after reset. `CHARGER_CONT` bit 5 (`WD_RST`) is a separate, narrower operation that only resets the internal I2C watchdog timer — it does not reset IC state. In the `RESET` state, `MpptIcManager` writes `REG_RST=1` to clear any unknown IC state before the init sequence proceeds through WAIT_RESET → ENABLE → CONFIGURE → RUN.
 - `BQ25756Reg` enum definition maps human-readable names to the register addresses documented in the project `CLAUDE.md`. This enum is shared with `EPSApplication` and will be defined as an FPP enum during detailed design.
 - **Topology ordering:** `MpptIcManager` must be wired to its rate group slot before `EPSApplication` in the topology. This ensures `MpptIcManager.schedIn` fires first each 1 Hz cycle, pushing a fresh `BatteryState` into `EPSApplication`'s queue before `EPSApplication.schedIn` processes it.
-- **Shared I2C bus:** `MpptIcManager` and `INA3221Manager` use separate `LinuxI2cDriver` instances (both on the same physical `/dev/i2c-N` bus). F Prime `guarded input` ports cannot be shared across components, so one driver instance per component is required. BQ25756E address is 0x6B; INA3221 address is TBD (0x40–0x43, see INA3221Manager SDD). No bus contention at 1 Hz polling rate.
+- **Shared I2C bus:** `MpptIcManager` and `INA3221Manager` use separate `LinuxI2cDriver` instances (both on the same physical `/dev/i2c-N` bus). F Prime `guarded input` ports cannot be shared across components, so one driver instance per component is required. BQ25756E address is 0x6A; INA3221 address is TBD (0x40–0x43, see INA3221Manager SDD). No bus contention at 1 Hz polling rate.
 - The BQ25756E internal watchdog resets charger settings to power-on defaults if the watchdog timer expires. This must be handled during initialization by either disabling the watchdog (`TIME_CONT` 0x15) or ensuring `MpptIcManager` re-writes configuration registers frequently enough. Given the 1 Hz tick rate, disabling the watchdog is the simpler approach.
 - `intPin` port type is `Svc.Cycle`, driven by `LinuxGpioDriver.gpioInterrupt` (confirmed from `Drv/Interfaces/Gpio.fpp`).
 - Configuration register values (charge voltage/current targets, JEITA thresholds) are TBD pending hardware bring-up and battery characterization. They will be exposed as F' parameters in `EPSApplication` via the `SET_IC_REGISTER` command.

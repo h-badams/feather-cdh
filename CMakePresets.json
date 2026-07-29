@@ -36,14 +36,22 @@
         }
       },
       {
-        "name": "esp32s3",
+        "name": "fprime-stubbed",
         "inherits": "fprime",
-        "displayName": "ESP32-S3 Cross-Compile",
-        "description": "Cross-compile for ESP32-S3 Dev Module via fprime-arduino. Pass --toolchain cmake/toolchain/esp32s3.cmake to fprime-util generate.",
-        "binaryDir": "${sourceDir}/build-fprime-automatic-esp32s3",
+        "displayName": "F´ Native (stubbed drivers)",
+        "description": "Native WSL host build with LinuxI2cDriver stubbed out. Use when no BMS board / no /dev/i2c-* is present.",
         "cacheVariables": {
-            "FPRIME_ENABLE_FRAMEWORK_UTS": "OFF",
-            "FPRIME_ENABLE_AUTOCODER_UTS": "OFF"
+            "FPRIME_USE_STUBBED_DRIVERS": "ON"
+        }
+      },
+      {
+        "name": "arm-hf-linux",
+        "inherits": "fprime",
+        "displayName": "BeagleBone Black Cross-Compile",
+        "description": "Cross-compile for the BeagleBone Black (ARMv7 Cortex-A8, hard float). Requires g++-arm-linux-gnueabihf on the host; set CMAKE_SYSROOT if the target glibc is older than the cross-compiler's. Prefer: fprime-util generate arm-hf-linux",
+        "binaryDir": "${sourceDir}/build-fprime-automatic-arm-hf-linux",
+        "cacheVariables": {
+            "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/lib/fprime/cmake/toolchain/arm-hf-linux.cmake"
         }
       }
   ]

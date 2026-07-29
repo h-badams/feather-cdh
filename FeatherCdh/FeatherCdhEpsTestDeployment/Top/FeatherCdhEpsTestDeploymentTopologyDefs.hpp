@@ -1,10 +1,10 @@
 // ======================================================================
-// \title  FeatherCdhDesktopDeploymentTopologyDefs.hpp
+// \title  FeatherCdhEpsTestDeploymentTopologyDefs.hpp
 // \brief required header file containing the required definitions for the topology autocoder
 //
 // ======================================================================
-#ifndef FEATHERCDHDESKTOPDEPLOYMENT_FEATHERCDHDESKTOPDEPLOYMENTTOPOLOGYDEFS_HPP
-#define FEATHERCDHDESKTOPDEPLOYMENT_FEATHERCDHDESKTOPDEPLOYMENTTOPOLOGYDEFS_HPP
+#ifndef FEATHERCDHEPSTESTDEPLOYMENT_FEATHERCDHEPSTESTDEPLOYMENTTOPOLOGYDEFS_HPP
+#define FEATHERCDHEPSTESTDEPLOYMENT_FEATHERCDHEPSTESTDEPLOYMENTTOPOLOGYDEFS_HPP
 
 // Subtopology PingEntries includes
 #include "Svc/Subtopologies/CdhCore/PingEntries.hpp"
@@ -16,12 +16,12 @@
 #include "Svc/Subtopologies/ComCcsds/SubtopologyTopologyDefs.hpp"
 #include "Svc/Subtopologies/FileHandling/SubtopologyTopologyDefs.hpp"
 
-//ComCcsds Enum Includes
+// ComCcsds Enum Includes
 #include "Svc/Subtopologies/ComCcsds/Ports_ComPacketQueueEnumAc.hpp"
 #include "Svc/Subtopologies/ComCcsds/Ports_ComBufferQueueEnumAc.hpp"
 
 // Include autocoded FPP constants
-#include "FeatherCdh/FeatherCdhDesktopDeployment/Top/FppConstantsAc.hpp"
+#include "FeatherCdh/FeatherCdhEpsTestDeployment/Top/FppConstantsAc.hpp"
 
 /**
  * \brief required ping constants
@@ -30,25 +30,15 @@
  * interface. These are expressed as enum constants placed in a namespace named for the component instance. These
  * are all placed in the PingEntries namespace.
  *
- * Each constant specifies how many missed pings are allowed before a WARNING_HI/FATAL event is triggered. In the
- * following example, the health component will emit a WARNING_HI event if the component instance cmdDisp does not
- * respond for 3 pings and will FATAL if responses are not received after a total of 5 pings.
+ * Each constant specifies how many missed pings are allowed before a WARNING_HI/FATAL event is triggered.
  *
- * ```c++
- * namespace PingEntries {
- * namespace cmdDisp {
- *     enum { WARN = 3, FATAL = 5 };
- * }
- * }
- * ```
+ * Only three deployment-local instances are health-monitored here. mpptIcManager is a Layer 2 hardware manager and
+ * has no ping ports by design (see docs/EPS/MpptIcManager.md).
  */
 namespace PingEntries {
-    namespace FeatherCdh_rateGroup10Hz    { enum { WARN = 3, FATAL = 5 }; }
-    namespace FeatherCdh_rateGroup1Hz     { enum { WARN = 3, FATAL = 5 }; }
-    namespace FeatherCdh_satStateMachine  { enum { WARN = 3, FATAL = 5 }; }
-    namespace FeatherCdh_epsApplication   { enum { WARN = 3, FATAL = 5 }; }
-    namespace FeatherCdh_commsApplication { enum { WARN = 3, FATAL = 5 }; }
-    namespace FeatherCdh_cmdSeq           { enum { WARN = 3, FATAL = 5 }; }
+    namespace FeatherCdh_rateGroup10Hz  { enum { WARN = 3, FATAL = 5 }; }
+    namespace FeatherCdh_rateGroup1Hz   { enum { WARN = 3, FATAL = 5 }; }
+    namespace FeatherCdh_epsApplication { enum { WARN = 3, FATAL = 5 }; }
 }  // namespace PingEntries
 
 // Definitions are placed within the same namespace as the FPP module that contains the topology.
@@ -58,14 +48,13 @@ namespace FeatherCdh {
  * \brief required type definition to carry state
  *
  * The topology autocoder requires an object that carries state with the name `FeatherCdh::TopologyState`. Only the type
- * definition is required by the autocoder and the contents of this object are otherwise opaque to the autocoder. The
- * contents are entirely up to the definition of the project. This deployment uses subtopologies.
+ * definition is required by the autocoder and the contents of this object are otherwise opaque to the autocoder.
  */
 struct TopologyState {
-    const char* hostname;   //!< Hostname for TCP communication
-    U16 port;              //!< Port for TCP communication
+    const char* hostname;                        //!< Hostname for TCP communication with the GDS
+    U16 port;                                    //!< Port for TCP communication with the GDS
     CdhCore::SubtopologyState cdhCore;           //!< Subtopology state for CdhCore
-    ComCcsds::SubtopologyState comCcsds;         //!< Subtopology state for ComCcsds 
+    ComCcsds::SubtopologyState comCcsds;         //!< Subtopology state for ComCcsds
     FileHandling::SubtopologyState fileHandling; //!< Subtopology state for FileHandling
 };
 
