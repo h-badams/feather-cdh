@@ -27,8 +27,10 @@ BeagleBone Black for real hardware-in-the-loop testing against the BMS board.
   of by `CommsApplication`'s mode-dependent divisor.
 - **No `cmdSeq`, no `systemResources`, no GPIO drivers.**
 - **`SimplifiedMpptIcManager`, not `MpptIcManager`.** The full five-state manager
-  is still an all-TODO skeleton; the simplified one is what has been exercised
-  against real hardware. It has no init sequence — the BQ25756E runs on power-on
+  is not in this branch's tree at all — it was an all-TODO skeleton and was
+  deleted; its design spec survives at `docs/EPS/MpptIcManager.md` and its
+  implementation on `freertos-m4-wip`. The simplified one is what has been
+  exercised against real hardware. It has no init sequence — the BQ25756E runs on power-on
   register defaults, so **`ADC_CONT` (0x2B) must be written via `WRITE_REG8`
   before the measurement telemetry reflects real values.**
 
