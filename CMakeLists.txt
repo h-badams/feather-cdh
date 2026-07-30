@@ -25,8 +25,9 @@ register_fprime_config(
 
 # Override FW_FILE_HANDLE_MAX_SIZE and FW_DIRECTORY_HANDLE_MAX_SIZE to 64
 # (Arduino SD::File is ~40 bytes; fprime default is 16).
-# Also replaces fprime's default/config/PlatformCfg.fpp so those constants
-# are not defined twice when the fprime-arduino ARM platform is active.
+# Also replaces fprime's default/config/PlatformCfg.fpp so those constants are
+# not defined twice when the fprime-arduino ARM platform is active — which is the
+# case on freertos-m4-wip, not here. Kept so the two branches share this file.
 register_fprime_config(
     FeatherCdh_PlatformCfg
     CONFIGURATION_OVERRIDES

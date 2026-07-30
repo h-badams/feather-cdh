@@ -16,6 +16,8 @@ build-fprime-*
 # untracked directories whenever the working tree has been on that branch.
 /lib/FreeRTOS-SAMD51/
 /lib/fprime-featherm4-freertos/
+/lib/fprime-arduino/
+/lib/fprime-baremetal/
 
 # Misc
 /venv/
